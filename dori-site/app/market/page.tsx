@@ -5,7 +5,7 @@ import { getWorks } from "../../lib/catalog";
 import { CategoryImage } from "../category-image";
 import { WorkGrid } from "../works";
 
-export const metadata: Metadata = { title: "Market", description: "Explore Mandy Lebides's botanical drawings, mini canvases, hand bound journals and bookmarks." };
+export const metadata: Metadata = { title: "Market", description: "Explore Mandy Lebides's botanical drawings, mini canvases, binding samplers and hand bound journals." };
 export const dynamic = "force-dynamic";
 
 export default async function Market() {

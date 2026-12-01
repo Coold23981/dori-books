@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "./site-link";
 
-const links = [["A4 originals", "/market/a4-drawings"], ["Canvases", "/market/mini-canvases"], ["Samplers", "/market/samplers"], ["Small books", "/market/japanese-journals"], ["Bookmarks", "/market/botanical-bookmarks"]];
+const links = [["A4 originals", "/market/a4-drawings"], ["Canvases", "/market/mini-canvases"], ["Samplers", "/market/samplers"], ["Small books", "/market/japanese-journals"]];
 export function Header() {
   const [open, setOpen] = useState(false);
   return <header className="header"><div className="wrap header-inner">

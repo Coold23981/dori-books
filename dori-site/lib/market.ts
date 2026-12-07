@@ -1,5 +1,3 @@
-import { db } from "./catalog";
-
 export type MarketCategory = {
   id: string;
   slug: string;
@@ -21,33 +19,8 @@ export const initialCategories: MarketCategory[] = [
 // Keep the category and its content intact while it is temporarily hidden.
 const visibleCategories = (categories: MarketCategory[]) => categories.filter(category => category.active === 1 && category.slug !== "botanical-bookmarks");
 
-const originalTitles: Record<string, string> = {
-  "a4-drawings": "Original A4 botanical drawings",
-  "mini-canvases": "Mini botanical canvases",
-  "japanese-journals": "Japanese botanical journals",
-};
-
 export async function getMarketCategories(): Promise<MarketCategory[]> {
-  if (!db()) return visibleCategories(initialCategories);
-  try {
-    const categories = (await db()!.prepare("SELECT * FROM market_categories WHERE active = 1 ORDER BY sort_order, title").all<MarketCategory>()).results;
-    const refreshed = categories.map(category => {
-      const seed = initialCategories.find(item => item.slug === category.slug);
-      if (category.slug === "botanical-bookmarks" && category.description === "Hand drawn botanical bookmarks.") {
-        return { ...category, description: seed!.description, sort_order: seed!.sort_order };
-      }
-      return seed && category.title === originalTitles[category.slug]
-        ? { ...category, title: seed.title, description: seed.description, sort_order: seed.sort_order }
-        : category;
-    });
-    if (!categories.some(category => category.slug === "samplers")) {
-      const sampler = await db()!.prepare("SELECT active FROM market_categories WHERE slug = 'samplers'").first<{ active: number }>();
-      if (!sampler) refreshed.push(initialCategories[2]);
-    }
-    return visibleCategories(refreshed).sort((a, b) => a.sort_order - b.sort_order || a.title.localeCompare(b.title));
-  } catch {
-    return visibleCategories(initialCategories);
-  }
+  return visibleCategories(initialCategories);
 }
 
 export async function getMarketCategory(slug: string): Promise<MarketCategory | null> {

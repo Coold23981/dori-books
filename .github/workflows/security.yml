@@ -24,6 +24,5 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run test:security
-      - run: node scripts/check-inventory.mjs
       - run: npm run build
       - run: npm audit --audit-level=high

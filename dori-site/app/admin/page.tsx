@@ -1,2 +1,3 @@
-import {isAdmin} from "../../lib/admin";import {AdminPanel} from "./panel";import {chatGPTSignInPath} from "../chatgpt-auth";
-export const dynamic="force-dynamic";export default async function Admin(){const allowed=await isAdmin();return <main id="main"><div className="wrap page-intro"><p className="eyebrow">Studio administration</p><h1>Catalogue &<br/><em>releases.</em></h1>{allowed?<AdminPanel/>:<div className="notice"><p>Access is restricted to the configured studio administrator.</p><a className="text-link" href={chatGPTSignInPath("/admin")} target="_top">Sign in ↗</a></div>}</div></main>}
+export default function Admin() {
+  return <main id="main"><div className="wrap page-intro"><p className="eyebrow">Studio administration</p><h1>Catalogue &<br/><em>releases.</em></h1><div className="notice"><p>Studio administration will be set up with the future hosting and storage system.</p></div></div></main>;
+}

@@ -7,7 +7,6 @@ import { money } from "../../lib/format";
 
 export default function Cart() {
   const [items, setItems] = useState<CartItem[]>([]);
-  const checkoutEnabled = process.env.NEXT_PUBLIC_CHECKOUT_ENABLED === "true";
 
   useEffect(() => {
     const update = () => setItems(readCart());
@@ -28,7 +27,7 @@ export default function Cart() {
           <button type="button" onClick={() => removeItem(item.id)}>Remove</button>
         </div>)}</div>
         <p className="serif" style={{fontSize:32,marginTop:30}}>Subtotal {money(total, items[0].currency)}</p>
-        {checkoutEnabled ? <><p className="muted">Shipping is calculated at checkout. Stock and prices are verified again before payment.</p><Link href="/checkout" className="btn">Continue to checkout ↗</Link></> : <><p className="muted">Purchases will open after the studio confirms delivery and secure payment.</p><Link href="/market" className="btn">Browse the collections</Link></>}
+        <p className="muted">Purchases will open after the studio confirms delivery and secure payment.</p><Link href="/market" className="btn">Browse the collections</Link>
       </> : <div className="empty"><h3>Your bag is empty.</h3><p>Explore the collections while new works are being prepared.</p><Link href="/market" className="text-link">Explore works ↗</Link></div>}
     </section>
   </main>;

@@ -6,12 +6,9 @@ const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
     const path = url.pathname;
-    if ((request.method === "POST" && path === "/api/checkout" && env.CHECKOUT_ENABLED === "true") ||
-        (request.method === "POST" && path === "/api/contact" && env.CONTACT_ENABLED === "true") ||
-        (request.method === "POST" && path === "/api/newsletter" && env.NEWSLETTER_ENABLED === "true") ||
-        (request.method === "GET" && path === "/api/paystack/callback")) {
-      const limiter = path === "/api/checkout" ? env.CHECKOUT_RATE_LIMIT :
-        path === "/api/paystack/callback" ? env.CALLBACK_RATE_LIMIT : env.FORM_RATE_LIMIT;
+    if ((request.method === "POST" && path === "/api/contact" && env.CONTACT_ENABLED === "true") ||
+        (request.method === "POST" && path === "/api/newsletter" && env.NEWSLETTER_ENABLED === "true")) {
+      const limiter = env.FORM_RATE_LIMIT;
       if (!limiter) return secureResponse(Response.json({ message: "Service unavailable." }, { status: 503 }), url);
       try {
         const client = request.headers.get("cf-connecting-ip") ?? "unknown";
@@ -60,7 +57,7 @@ function secureResponse(response: Response, url: URL): Response {
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   if (url.protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000");
-  if (url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/images/")) {
+  if (url.pathname.startsWith("/api/")) {
     headers.set("Cache-Control", "no-store");
   }
   if (headers.get("Content-Type")?.includes("text/html")) {

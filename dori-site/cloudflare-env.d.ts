@@ -4,6 +4,9 @@ declare namespace Cloudflare {
     BUCKET?: R2Bucket;
     PAYSTACK_SECRET_KEY?: string;
     PAYSTACK_WEBHOOK_SECRET?: string;
+    CHECKOUT_ENABLED?: string;
+    CONTACT_ENABLED?: string;
+    NEWSLETTER_ENABLED?: string;
     SITE_URL?: string;
     ADMIN_USER_ID?: string;
     BREVO_API_KEY?: string;
@@ -13,5 +16,8 @@ declare namespace Cloudflare {
     CONTACT_TO_EMAIL?: string;
     CONTACT_FROM_EMAIL?: string;
     TURNSTILE_SECRET_KEY?: string;
+    FORM_RATE_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+    CHECKOUT_RATE_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+    CALLBACK_RATE_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   }
 }

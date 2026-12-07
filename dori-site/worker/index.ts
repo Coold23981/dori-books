@@ -3,7 +3,24 @@ import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 const worker = {
-  fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+  async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if ((request.method === "POST" && path === "/api/checkout" && env.CHECKOUT_ENABLED === "true") ||
+        (request.method === "POST" && path === "/api/contact" && env.CONTACT_ENABLED === "true") ||
+        (request.method === "POST" && path === "/api/newsletter" && env.NEWSLETTER_ENABLED === "true") ||
+        (request.method === "GET" && path === "/api/paystack/callback")) {
+      const limiter = path === "/api/checkout" ? env.CHECKOUT_RATE_LIMIT :
+        path === "/api/paystack/callback" ? env.CALLBACK_RATE_LIMIT : env.FORM_RATE_LIMIT;
+      if (!limiter) return secureResponse(Response.json({ message: "Service unavailable." }, { status: 503 }), url);
+      try {
+        const client = request.headers.get("cf-connecting-ip") ?? "unknown";
+        const { success } = await limiter.limit({ key: `${path}:${client}` });
+        if (!success) return secureResponse(Response.json({ message: "Too many requests. Please try later." }, { status: 429, headers: { "Retry-After": "60" } }), url);
+      } catch {
+        return secureResponse(Response.json({ message: "Service unavailable." }, { status: 503 }), url);
+      }
+    }
     // Public Workers do not have the trusted Sites identity proxy. A visitor
     // can send these headers directly, so discard them before route handling.
     if (!import.meta.env.DEV) {
@@ -32,8 +49,25 @@ const worker = {
         },
       };
     }
-    return runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    const response = await runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    return secureResponse(response, url);
   },
 };
+
+function secureResponse(response: Response, url: URL): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (url.protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000");
+  if (url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/images/")) {
+    headers.set("Cache-Control", "no-store");
+  }
+  if (headers.get("Content-Type")?.includes("text/html")) {
+    headers.set("X-Frame-Options", "DENY");
+    headers.set("Content-Security-Policy-Report-Only", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data:; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com");
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 
 export default worker;

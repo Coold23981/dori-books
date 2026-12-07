@@ -1,0 +1,29 @@
+name: Security checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dori-site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: dori-site/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run test:security
+      - run: node scripts/check-inventory.mjs
+      - run: npm run build
+      - run: npm audit --audit-level=high

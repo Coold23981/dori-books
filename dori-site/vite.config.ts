@@ -18,6 +18,11 @@ const managedLinux = readExecutionProfile() === "managed-linux";
 const bindingConfig = (command: string) => ({
   main: "./worker/index.ts",
   compatibility_flags: ["nodejs_compat"],
+  ratelimits: [
+    { name: "FORM_RATE_LIMIT", namespace_id: "7261041", simple: { limit: 10, period: 60 as const } },
+    { name: "CHECKOUT_RATE_LIMIT", namespace_id: "7261042", simple: { limit: 20, period: 60 as const } },
+    { name: "CALLBACK_RATE_LIMIT", namespace_id: "7261043", simple: { limit: 60, period: 60 as const } },
+  ],
   d1_databases: (command === "serve" ? d1 : process.env.DORI_D1_DATABASE_ID ? "DB" : null)
     ? [
         {

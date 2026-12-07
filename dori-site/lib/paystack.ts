@@ -1,6 +1,6 @@
-import {createHmac,timingSafeEqual} from "node:crypto";
 import {db} from "./catalog";
 import {config} from "./server";
+export {verifyPaystackWebhook} from "./paystack-signature";
 
 type PaystackTransaction={id?:number|string;reference?:string;status?:string;amount?:number;currency?:string};
 type VerifyResponse={status?:boolean;data?:PaystackTransaction};
@@ -16,9 +16,10 @@ export async function initializePaystackTransaction(order:{id:string;total_cents
   });
   const payload=await response.json() as {status?:boolean;data?:{authorization_url?:string;reference?:string}};
   if(!response.ok||payload.status!==true||!payload.data?.authorization_url||payload.data.reference!==order.id)throw new Error("Paystack could not initialize this payment");
+  const authorizationUrl=new URL(payload.data.authorization_url);
+  if(authorizationUrl.protocol!=="https:"||!(authorizationUrl.hostname==="paystack.com"||authorizationUrl.hostname.endsWith(".paystack.com")||authorizationUrl.hostname==="paystack.co"||authorizationUrl.hostname.endsWith(".paystack.co")))throw new Error("Paystack authorization URL was invalid");
   return payload.data.authorization_url;
 }
-
 async function verifyTransaction(reference:string){
   const secret=config().PAYSTACK_SECRET_KEY;
   if(!secret)throw new Error("Paystack is not configured");
@@ -39,43 +40,32 @@ export async function confirmPaystackPayment(reference:string){
   const existing=await database.prepare("SELECT order_id FROM payment_events WHERE id = ?").bind(paymentId).first<{order_id:string}>();
   if(existing&&existing.order_id!==order.id)return "conflict" as const;
   if(order.status==="paid"||order.status==="payment_review")return order.provider_payment_id===paymentId?order.status:"conflict" as const;
-  if(order.status!=="pending")return "unconfirmed" as const;
+  if(order.status!=="pending"&&order.status!=="cancelled")return "unconfirmed" as const;
   const payload=JSON.stringify({provider:"paystack",reference:tx.reference,transaction_id:paymentId,status:tx.status,amount:tx.amount,currency:tx.currency});
-  try{
+  if(order.status==="pending"&&order.expires_at>Date.now())try{
     await database.batch([
       database.prepare("INSERT INTO payment_events (id,order_id,payload_json,received_at) VALUES (?,?,?,?)").bind(paymentId,order.id,payload,Date.now()),
       database.prepare("UPDATE orders SET status = 'paid', paid_at = ?, provider_payment_id = ? WHERE id = ? AND status = 'pending'").bind(Date.now(),paymentId,order.id)
     ]);
-    return "paid" as const;
+    const latest=await database.prepare("SELECT status,provider_payment_id FROM orders WHERE id = ?").bind(order.id).first<{status:string;provider_payment_id:string|null}>();
+    if(latest?.status==="paid"&&latest.provider_payment_id===paymentId)return "paid" as const;
+    return "conflict" as const;
   }catch{
-    // Keep a real payment visible for reconciliation if its stock reservation can no longer be honored.
-    try{
-      await database.batch([
-        database.prepare("INSERT OR IGNORE INTO payment_events (id,order_id,payload_json,received_at) VALUES (?,?,?,?)").bind(paymentId,order.id,payload,Date.now()),
-        database.prepare("UPDATE orders SET status = 'payment_review', provider_payment_id = ? WHERE id = ? AND status = 'pending'").bind(paymentId,order.id)
-      ]);
-      return "payment_review" as const;
-    }catch{throw new Error("Could not record Paystack payment for review");}
+    // A callback and webhook can race. Re-read before treating a duplicate as a stock conflict.
+    const latest=await database.prepare("SELECT status,provider_payment_id FROM orders WHERE id = ?").bind(order.id).first<{status:string;provider_payment_id:string|null}>();
+    if((latest?.status==="paid"||latest?.status==="payment_review")&&latest.provider_payment_id===paymentId)return latest.status as "paid"|"payment_review";
   }
-}
-
-export function verifyPaystackWebhook(rawBody:string,signature:string|null,legacySignature:string|null,webhookSecret:string|undefined,secretKey:string|undefined){
-  if(webhookSecret&&signature){
-    let timestamp:string|undefined;
-    const signatures:{kid:string;hex:string}[]=[];
-    for(const part of signature.split(",")){
-      const split=part.indexOf("=");if(split<0)continue;
-      const key=part.slice(0,split).trim(),value=part.slice(split+1).trim();
-      if(key==="t"){if(timestamp!==undefined||!/^\d+$/.test(value))return false;timestamp=value;}
-      if(key==="v1"){const colon=value.indexOf(":");if(colon>0)signatures.push({kid:value.slice(0,colon),hex:value.slice(colon+1)});}
-    }
-    if(!timestamp||Math.abs(Date.now()/1000-Number(timestamp))>300)return false;
-    const expected=createHmac("sha512",webhookSecret).update(`${timestamp}.${rawBody}`).digest();
-    return signatures.some(({kid,hex})=>kid.startsWith("whk_")&&/^[0-9a-f]{128}$/.test(hex)&&timingSafeEqual(expected,Buffer.from(hex,"hex")));
-  }
-  if(secretKey&&legacySignature&&/^[0-9a-f]{128}$/.test(legacySignature)){
-    const expected=createHmac("sha512",secretKey).update(rawBody).digest();
-    return timingSafeEqual(expected,Buffer.from(legacySignature,"hex"));
-  }
-  return false;
+  // Keep a genuine payment visible for reconciliation if its reservation expired
+  // or if initialization was reported as failed after Paystack accepted it.
+  const recorded=await database.prepare("SELECT order_id FROM payment_events WHERE id = ?").bind(paymentId).first<{order_id:string}>();
+  if(recorded&&recorded.order_id!==order.id)return "conflict" as const;
+  try{
+    await database.batch([
+      database.prepare("INSERT OR IGNORE INTO payment_events (id,order_id,payload_json,received_at) VALUES (?,?,?,?)").bind(paymentId,order.id,payload,Date.now()),
+      database.prepare("UPDATE orders SET status = 'payment_review', provider_payment_id = ? WHERE id = ? AND status IN ('pending','cancelled')").bind(paymentId,order.id)
+    ]);
+    const latest=await database.prepare("SELECT status,provider_payment_id FROM orders WHERE id = ?").bind(order.id).first<{status:string;provider_payment_id:string|null}>();
+    if((latest?.status==="paid"||latest?.status==="payment_review")&&latest.provider_payment_id===paymentId)return latest.status as "paid"|"payment_review";
+    return "conflict" as const;
+  }catch{throw new Error("Could not record Paystack payment for review");}
 }

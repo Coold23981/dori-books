@@ -1,6 +1,6 @@
 # Botanical Journals
 
-A provisional botanical art market and commerce codebase for Mandy Lebides. The market shows A4 originals, canvases, samplers and small books. The botanical bookmarks category and its content are retained but temporarily inactive. Eight approved studio presentation images show the existing Erica hermani works and four Leucospernum grandiflora works; each category page also links to the original product photograph. Individual prices and inventory are pending, so the catalogue starts empty and checkout remains unavailable until genuine stock, shipping and Paystack credentials are configured. Publishing the source to GitHub does not by itself configure production data, secrets or payments.
+A provisional botanical art market and commerce codebase for Mandy Lebides. The market shows A4 originals, canvases, samplers and small books. The botanical bookmarks category and its content are retained but temporarily inactive. Eight approved studio presentation images show the existing four works and four Leucospernum grandiflora works; each category page also links to the original product photograph. Individual prices and inventory are pending, so the catalogue starts empty and checkout remains unavailable until genuine stock, shipping and Paystack credentials are configured. Publishing the source to GitHub does not by itself configure production data, secrets or payments.
 
 ## Architecture
 

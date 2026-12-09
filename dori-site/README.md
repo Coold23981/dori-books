@@ -1,6 +1,6 @@
 # Botanical Journals
 
-Botanical Journals is a provisional market for Mandy Lebides's drawings, canvases, binding samplers and small books. The four visible categories and eight approved studio presentation images are checked into this repository. Each category gallery also links to the original product photographs. Botanical bookmarks remain hidden until ready.
+Botanical Journals is a provisional market for Mandy Lebides's drawings, canvases, binding samplers and small books. The four visible categories and sixteen approved studio presentation images are checked into this repository. Earlier gallery entries link to their original product photographs. Botanical bookmarks remain hidden until ready.
 
 Individual prices, stock and delivery terms have not been confirmed. The public site therefore shows the galleries without taking orders. Checkout and studio administration are disabled until a future host and a durable inventory, order and payment system are selected. No database, object-storage bucket or migration is needed to build and display the current site.
 
